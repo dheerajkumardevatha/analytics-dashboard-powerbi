@@ -1,0 +1,29 @@
+# Environment
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# Data outputs (sample CSVs are committed; live data is not)
+data/ggr_daily.csv
+data/login_funnel.csv
+data/active_players.csv
+
+# Snapshots (uploaded as artifacts)
+snapshots/*.html
+
+# Misc
+.DS_Store
+*.log
+/tmp/row_counts.json

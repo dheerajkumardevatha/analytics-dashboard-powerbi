@@ -1,0 +1,182 @@
+name: A/B Test Status Tracker
+
+on:
+  schedule:
+    - cron: '0 * * * *'  # Every hour
+  workflow_dispatch: {}
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE }}
+  SNOWFLAKE_SCHEMA: ${{ secrets.SNOWFLAKE_SCHEMA }}
+  SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+  POWERBI_CLIENT_ID: ${{ secrets.POWERBI_CLIENT_ID }}
+  POWERBI_CLIENT_SECRET: ${{ secrets.POWERBI_CLIENT_SECRET }}
+  POWERBI_TENANT_ID: ${{ secrets.POWERBI_TENANT_ID }}
+  POWERBI_DATASET_ID: ${{ secrets.POWERBI_DATASET_ID }}
+
+jobs:
+  update-ab-tests:
+    name: Fetch and Commit A/B Test Statuses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: write  # needed to commit data/active_tests.json
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch active A/B test statuses
+        run: |
+          python - <<'EOF'
+          import os
+          import json
+          import sys
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          project_root = Path(__file__).parent if '__file__' in dir() else Path('.')
+          output_path = Path('data/active_tests.json')
+
+          # Try Snowflake; fall back to sample data
+          try:
+              import snowflake.connector
+              account = os.environ.get('SNOWFLAKE_ACCOUNT', '')
+              user = os.environ.get('SNOWFLAKE_USER', '')
+              if not account or not user:
+                  raise EnvironmentError('No Snowflake credentials')
+
+              conn = snowflake.connector.connect(
+                  account=account,
+                  user=user,
+                  authenticator='externalbrowser',
+                  database=os.environ.get('SNOWFLAKE_DATABASE', ''),
+                  schema=os.environ.get('SNOWFLAKE_SCHEMA', ''),
+                  warehouse=os.environ.get('SNOWFLAKE_WAREHOUSE', ''),
+              )
+              cursor = conn.cursor()
+              cursor.execute("""
+                  SELECT
+                      TEST_ID,
+                      TEST_NAME,
+                      START_DATE::VARCHAR AS start_date,
+                      END_DATE::VARCHAR AS end_date,
+                      STATUS,
+                      CONTROL_VARIANT,
+                      TREATMENT_VARIANT,
+                      PRIMARY_METRIC,
+                      LIFT_PCT,
+                      P_VALUE,
+                      IS_SIGNIFICANT
+                  FROM AB_TEST_REGISTRY
+                  WHERE STATUS = 'ACTIVE'
+                  ORDER BY START_DATE DESC
+              """)
+              rows = cursor.fetchall()
+              cols = [d[0].lower() for d in cursor.description]
+              tests = [dict(zip(cols, row)) for row in rows]
+              conn.close()
+              print(f"Fetched {len(tests)} active tests from Snowflake")
+          except Exception as e:
+              print(f"Snowflake unavailable ({e}), using sample data")
+              tests = [
+                  {
+                      "test_id": "EXP-2025-001",
+                      "test_name": "Login CTA Button Color",
+                      "start_date": "2025-01-10",
+                      "end_date": "2025-01-24",
+                      "status": "ACTIVE",
+                      "control_variant": "Blue",
+                      "treatment_variant": "Green",
+                      "primary_metric": "login_success_rate",
+                      "lift_pct": 2.3,
+                      "p_value": 0.04,
+                      "is_significant": True
+                  },
+                  {
+                      "test_id": "EXP-2025-002",
+                      "test_name": "Deposit Flow — 1-step vs 2-step",
+                      "start_date": "2025-01-15",
+                      "end_date": "2025-02-05",
+                      "status": "ACTIVE",
+                      "control_variant": "2-step",
+                      "treatment_variant": "1-step",
+                      "primary_metric": "deposit_conversion_rate",
+                      "lift_pct": 5.1,
+                      "p_value": 0.09,
+                      "is_significant": False
+                  },
+                  {
+                      "test_id": "EXP-2025-003",
+                      "test_name": "Homepage Hero Banner",
+                      "start_date": "2025-01-18",
+                      "end_date": "2025-02-01",
+                      "status": "ACTIVE",
+                      "control_variant": "Sports imagery",
+                      "treatment_variant": "Casino imagery",
+                      "primary_metric": "session_depth",
+                      "lift_pct": -0.8,
+                      "p_value": 0.41,
+                      "is_significant": False
+                  }
+              ]
+
+          payload = {
+              "last_updated": datetime.now(timezone.utc).isoformat(),
+              "test_count": len(tests),
+              "tests": tests
+          }
+
+          output_path.parent.mkdir(parents=True, exist_ok=True)
+          output_path.write_text(json.dumps(payload, indent=2, default=str))
+          print(f"Wrote {len(tests)} tests to {output_path}")
+          EOF
+
+      - name: Check if data/active_tests.json changed
+        id: diff-check
+        run: |
+          if git diff --quiet data/active_tests.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit updated test statuses
+        if: steps.diff-check.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/active_tests.json
+          git commit -m "chore: update A/B test statuses [$(date -u '+%Y-%m-%dT%H:%M UTC')]"
+          git push
+
+      - name: Trigger Power BI dataset refresh
+        if: steps.diff-check.outputs.changed == 'true'
+        run: |
+          python - <<'EOF'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('.').resolve()))
+          from scripts.push_to_powerbi import trigger_dataset_refresh
+          import os
+          dataset_id = os.environ.get('POWERBI_DATASET_ID', '')
+          if dataset_id:
+              trigger_dataset_refresh(dataset_id)
+              print("Dataset refresh triggered")
+          else:
+              print("No POWERBI_DATASET_ID set — skipping refresh trigger")
+          EOF

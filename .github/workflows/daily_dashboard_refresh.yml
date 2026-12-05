@@ -1,0 +1,93 @@
+name: Daily Dashboard Refresh
+
+on:
+  schedule:
+    - cron: '0 7 * * 1-5'  # 7 AM UTC, Monday–Friday
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Date to refresh (YYYY-MM-DD). Defaults to yesterday.'
+        required: false
+        default: ''
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE }}
+  SNOWFLAKE_SCHEMA: ${{ secrets.SNOWFLAKE_SCHEMA }}
+  SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+  POWERBI_CLIENT_ID: ${{ secrets.POWERBI_CLIENT_ID }}
+  POWERBI_CLIENT_SECRET: ${{ secrets.POWERBI_CLIENT_SECRET }}
+  POWERBI_TENANT_ID: ${{ secrets.POWERBI_TENANT_ID }}
+  POWERBI_DATASET_ID: ${{ secrets.POWERBI_DATASET_ID }}
+  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+jobs:
+  refresh:
+    name: Refresh Dashboard Data
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Determine refresh date
+        id: set-date
+        run: |
+          if [ -n "${{ github.event.inputs.date }}" ]; then
+            echo "REFRESH_DATE=${{ github.event.inputs.date }}" >> "$GITHUB_ENV"
+          else
+            echo "REFRESH_DATE=yesterday" >> "$GITHUB_ENV"
+          fi
+
+      - name: Pull data from Snowflake
+        id: refresh
+        run: python scripts/refresh_data.py --date "$REFRESH_DATE"
+
+      - name: Run data quality checks
+        run: python scripts/data_quality_check.py
+
+      - name: Push to Power BI dataset
+        id: push-powerbi
+        run: python scripts/push_to_powerbi.py
+
+      - name: Generate HTML snapshot
+        run: python scripts/generate_snapshot.py
+
+      - name: Upload snapshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-snapshot-${{ env.REFRESH_DATE }}
+          path: snapshots/
+          retention-days: 30
+
+      - name: Notify Slack — success
+        if: success()
+        run: |
+          GGR_ROWS=$(cat /tmp/row_counts.json | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('ggr_daily', 0))")
+          FUNNEL_ROWS=$(cat /tmp/row_counts.json | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('login_funnel', 0))")
+          PLAYERS_ROWS=$(cat /tmp/row_counts.json | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('active_players', 0))")
+          curl -s -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{
+              \"text\": \"✅ *Dashboard refresh complete* — ${REFRESH_DATE}\n• GGR rows: ${GGR_ROWS}\n• Funnel rows: ${FUNNEL_ROWS}\n• Player rows: ${PLAYERS_ROWS}\n• <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>\"
+            }"
+
+      - name: Notify Slack — failure
+        if: failure()
+        run: |
+          curl -s -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{
+              \"text\": \"❌ *Dashboard refresh FAILED* — ${REFRESH_DATE}\n• <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View logs>\"
+            }"

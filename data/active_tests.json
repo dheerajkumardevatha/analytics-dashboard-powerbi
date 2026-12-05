@@ -1,0 +1,45 @@
+{
+  "last_updated": "2025-01-20T07:00:00+00:00",
+  "test_count": 3,
+  "tests": [
+    {
+      "test_id": "EXP-2025-001",
+      "test_name": "Login CTA Button Color",
+      "start_date": "2025-01-10",
+      "end_date": "2025-01-24",
+      "status": "ACTIVE",
+      "control_variant": "Blue",
+      "treatment_variant": "Green",
+      "primary_metric": "login_success_rate",
+      "lift_pct": 2.3,
+      "p_value": 0.04,
+      "is_significant": true
+    },
+    {
+      "test_id": "EXP-2025-002",
+      "test_name": "Deposit Flow — 1-step vs 2-step",
+      "start_date": "2025-01-15",
+      "end_date": "2025-02-05",
+      "status": "ACTIVE",
+      "control_variant": "2-step",
+      "treatment_variant": "1-step",
+      "primary_metric": "deposit_conversion_rate",
+      "lift_pct": 5.1,
+      "p_value": 0.09,
+      "is_significant": false
+    },
+    {
+      "test_id": "EXP-2025-003",
+      "test_name": "Homepage Hero Banner",
+      "start_date": "2025-01-18",
+      "end_date": "2025-02-01",
+      "status": "ACTIVE",
+      "control_variant": "Sports imagery",
+      "treatment_variant": "Casino imagery",
+      "primary_metric": "session_depth",
+      "lift_pct": -0.8,
+      "p_value": 0.41,
+      "is_significant": false
+    }
+  ]
+}
