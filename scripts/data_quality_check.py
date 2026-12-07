@@ -39,11 +39,9 @@ class DataQualityError(Exception):
     """Raised when a data quality check fails."""
 
 
-# ---------------------------------------------------------------------------
 # Individual checks
-# ---------------------------------------------------------------------------
 
-def check_row_count(df: pd.DataFrame, name: str, min_rows: int, max_rows: int) -> None:
+def check_row_count(df: pd.DataFrame, name: str, min_rows: int, max_rows: int):
     n = len(df)
     if n < min_rows:
         raise DataQualityError(
@@ -58,14 +56,14 @@ def check_row_count(df: pd.DataFrame, name: str, min_rows: int, max_rows: int) -
     log.info("  ✓ row count: %d (expected %d–%d)", n, min_rows, max_rows)
 
 
-def check_required_columns(df: pd.DataFrame, name: str, required: list[str]) -> None:
+def check_required_columns(df: pd.DataFrame, name: str, required: list[str]):
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise DataQualityError(f"{name}: missing columns: {missing}")
     log.info("  ✓ required columns present")
 
 
-def check_no_future_dates(df: pd.DataFrame, name: str, date_col: str) -> None:
+def check_no_future_dates(df: pd.DataFrame, name: str, date_col: str):
     if date_col not in df.columns:
         log.warning("  ⚠ date column '%s' not found in %s — skipping future-date check", date_col, name)
         return
@@ -80,7 +78,7 @@ def check_no_future_dates(df: pd.DataFrame, name: str, date_col: str) -> None:
     log.info("  ✓ no future dates")
 
 
-def check_ggr_values(df: pd.DataFrame, name: str, col: str = "ggr_eur") -> None:
+def check_ggr_values(df: pd.DataFrame, name: str, col: str = "ggr_eur"):
     if col not in df.columns:
         log.warning("  ⚠ '%s' not in %s — skipping GGR value check", col, name)
         return
@@ -107,7 +105,7 @@ def check_ggr_values(df: pd.DataFrame, name: str, col: str = "ggr_eur") -> None:
     log.info("  ✓ %s total: €%s", col, f"{total:,.0f}")
 
 
-def check_funnel_rates(df: pd.DataFrame, name: str) -> None:
+def check_funnel_rates(df: pd.DataFrame, name: str):
     rate_cols = [c for c in df.columns if "rate" in c.lower() or c in ("success_rate",)]
     if not rate_cols:
         log.info("  ✓ no rate columns to validate")
@@ -122,7 +120,7 @@ def check_funnel_rates(df: pd.DataFrame, name: str) -> None:
         log.info("  ✓ %s values in [0, 100]", col)
 
 
-def check_no_nulls_in_key_columns(df: pd.DataFrame, name: str, key_cols: list[str]) -> None:
+def check_no_nulls_in_key_columns(df: pd.DataFrame, name: str, key_cols: list[str]):
     for col in key_cols:
         if col not in df.columns:
             continue
@@ -134,7 +132,7 @@ def check_no_nulls_in_key_columns(df: pd.DataFrame, name: str, key_cols: list[st
     log.info("  ✓ no nulls in key columns")
 
 
-def check_stake_gte_ggr(df: pd.DataFrame, name: str) -> None:
+def check_stake_gte_ggr(df: pd.DataFrame, name: str):
     """Stake should always be >= GGR (you can't win more than you bet in aggregate)."""
     if "stake_eur" not in df.columns or "ggr_eur" not in df.columns:
         return
@@ -148,11 +146,9 @@ def check_stake_gte_ggr(df: pd.DataFrame, name: str) -> None:
     log.info("  ✓ stake ≥ GGR (stake=€%s, ggr=€%s)", f"{total_stake:,.0f}", f"{total_ggr:,.0f}")
 
 
-# ---------------------------------------------------------------------------
 # Per-dataset check suites
-# ---------------------------------------------------------------------------
 
-def check_ggr_daily(path: Path) -> None:
+def check_ggr_daily(path: Path):
     log.info("Checking %s...", path.name)
     df = pd.read_csv(path)
 
@@ -166,7 +162,7 @@ def check_ggr_daily(path: Path) -> None:
     log.info("  ✓ ggr_daily passed all checks\n")
 
 
-def check_login_funnel(path: Path) -> None:
+def check_login_funnel(path: Path):
     log.info("Checking %s...", path.name)
     df = pd.read_csv(path)
 
@@ -194,7 +190,7 @@ def check_login_funnel(path: Path) -> None:
     log.info("  ✓ login_funnel passed all checks\n")
 
 
-def check_active_players(path: Path) -> None:
+def check_active_players(path: Path):
     log.info("Checking %s...", path.name)
     df = pd.read_csv(path)
 
@@ -209,11 +205,9 @@ def check_active_players(path: Path) -> None:
     log.info("  ✓ active_players passed all checks\n")
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
-def main() -> None:
+def main():
     errors: list[str] = []
 
     checks = [

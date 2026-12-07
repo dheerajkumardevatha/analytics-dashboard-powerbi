@@ -37,11 +37,9 @@ ROW_COUNT_FILE = Path("/tmp/row_counts.json")
 ANOMALY_THRESHOLD = 0.50  # Flag day-over-day changes above 50%
 
 
-# ---------------------------------------------------------------------------
 # Date helpers
-# ---------------------------------------------------------------------------
 
-def resolve_date(date_str: str) -> date:
+def resolve_date(date_str: str):
     if date_str.lower() == "yesterday":
         return date.today() - timedelta(days=1)
     if date_str.lower() == "today":
@@ -49,9 +47,7 @@ def resolve_date(date_str: str) -> date:
     return datetime.strptime(date_str, "%Y-%m-%d").date()
 
 
-# ---------------------------------------------------------------------------
 # Snowflake connection
-# ---------------------------------------------------------------------------
 
 def get_snowflake_connection():
     """Return a Snowflake connection or raise EnvironmentError if creds missing."""
@@ -76,9 +72,7 @@ def get_snowflake_connection():
     return conn
 
 
-# ---------------------------------------------------------------------------
 # Queries
-# ---------------------------------------------------------------------------
 
 GGR_QUERY = """
 SELECT
@@ -135,7 +129,7 @@ ORDER BY active_players DESC
 """
 
 
-def run_query(conn, sql: str, target_date: str) -> pd.DataFrame:
+def run_query(conn, sql: str, target_date: str):
     formatted = sql.format(target_date=target_date)
     cursor = conn.cursor()
     cursor.execute(formatted)
@@ -144,11 +138,9 @@ def run_query(conn, sql: str, target_date: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=cols)
 
 
-# ---------------------------------------------------------------------------
 # Sample data fallback
-# ---------------------------------------------------------------------------
 
-def load_sample_ggr(target_date: date) -> pd.DataFrame:
+def load_sample_ggr(target_date: date):
     sample_path = DATA_DIR / "sample_ggr.csv"
     if not sample_path.exists():
         log.warning("sample_ggr.csv not found; returning empty DataFrame")
@@ -166,7 +158,7 @@ def load_sample_ggr(target_date: date) -> pd.DataFrame:
     return result
 
 
-def load_sample_funnel(target_date: date) -> pd.DataFrame:
+def load_sample_funnel(target_date: date):
     sample_path = DATA_DIR / "sample_login_funnel.csv"
     if not sample_path.exists():
         log.warning("sample_login_funnel.csv not found; returning empty DataFrame")
@@ -181,7 +173,7 @@ def load_sample_funnel(target_date: date) -> pd.DataFrame:
     return result
 
 
-def generate_sample_active_players(target_date: date) -> pd.DataFrame:
+def generate_sample_active_players(target_date: date):
     """Active players table has no sample CSV; derive from GGR sample."""
     df_ggr = load_sample_ggr(target_date)
     if df_ggr.empty:
@@ -197,11 +189,9 @@ def generate_sample_active_players(target_date: date) -> pd.DataFrame:
     return result
 
 
-# ---------------------------------------------------------------------------
 # Anomaly detection
-# ---------------------------------------------------------------------------
 
-def check_anomalies(df_today: pd.DataFrame, metric_col: str, label: str) -> None:
+def check_anomalies(df_today: pd.DataFrame, metric_col: str, label: str):
     if df_today.empty or metric_col not in df_today.columns:
         return
     total = df_today[metric_col].sum()
@@ -228,11 +218,9 @@ def check_anomalies(df_today: pd.DataFrame, metric_col: str, label: str) -> None
             log.debug("Could not compare with previous file: %s", e)
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
-def main(target_date: date) -> None:
+def main(target_date: date):
     target_str = target_date.isoformat()
     log.info("Refreshing data for %s", target_str)
 

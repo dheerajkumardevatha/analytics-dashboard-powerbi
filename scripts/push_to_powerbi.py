@@ -20,7 +20,6 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, Optional
 
 import pandas as pd
 import requests
@@ -45,11 +44,9 @@ MAX_RETRIES = 5
 RETRY_BASE_SLEEP = 2  # seconds; doubles each attempt
 
 
-# ---------------------------------------------------------------------------
 # Authentication
-# ---------------------------------------------------------------------------
 
-def get_access_token() -> Optional[str]:
+def get_access_token():
     """
     Acquire an OAuth2 access token using MSAL client-credentials flow.
     Returns None if credentials are not configured (dry-run mode).
@@ -85,11 +82,9 @@ def get_access_token() -> Optional[str]:
     return None
 
 
-# ---------------------------------------------------------------------------
 # API calls
-# ---------------------------------------------------------------------------
 
-def _api_post(url: str, payload: dict[str, Any], token: str, attempt: int = 1) -> requests.Response:
+def _api_post(url: str, payload: dict[str, Any], token: str, attempt: int = 1):
     """POST with exponential backoff on 429 (rate limit) responses."""
     headers = {
         "Authorization": f"Bearer {token}",
@@ -106,7 +101,7 @@ def _api_post(url: str, payload: dict[str, Any], token: str, attempt: int = 1) -
     return response
 
 
-def push_dataset_rows(dataset_id: str, table_name: str, rows: list[dict[str, Any]], token: str) -> bool:
+def push_dataset_rows(dataset_id: str, table_name: str, rows: list[dict[str, Any]], token: str):
     """
     Push rows to a Power BI Push Dataset table.
 
@@ -138,7 +133,7 @@ def push_dataset_rows(dataset_id: str, table_name: str, rows: list[dict[str, Any
     return True
 
 
-def trigger_dataset_refresh(dataset_id: str) -> bool:
+def trigger_dataset_refresh(dataset_id: str):
     """
     Trigger an on-demand refresh of a Power BI dataset (non-push datasets).
     For Push Datasets the data is live; this is useful for Import datasets
@@ -163,21 +158,17 @@ def trigger_dataset_refresh(dataset_id: str) -> bool:
     return False
 
 
-# ---------------------------------------------------------------------------
 # Data loading helpers
-# ---------------------------------------------------------------------------
 
-def csv_to_rows(path: Path) -> list:
+def csv_to_rows(path: Path):
     """Read a CSV and return a list of dicts, with NaN replaced by None."""
     df = pd.read_csv(path)
     return json.loads(df.where(pd.notnull(df), None).to_json(orient="records"))
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
-def main() -> None:
+def main():
     dataset_id = os.environ.get("POWERBI_DATASET_ID", "")
 
     token = get_access_token()

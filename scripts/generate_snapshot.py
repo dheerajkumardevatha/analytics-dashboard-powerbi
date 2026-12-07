@@ -56,7 +56,7 @@ tr:hover td { background: #f8f9fa; }
 """
 
 
-def fmt_eur(value: float) -> str:
+def fmt_eur(value: float):
     if value >= 1_000_000:
         return f"€{value/1_000_000:.1f}M"
     if value >= 1_000:
@@ -64,16 +64,16 @@ def fmt_eur(value: float) -> str:
     return f"€{value:.0f}"
 
 
-def fmt_int(value: float) -> str:
+def fmt_int(value: float):
     return f"{int(value):,}"
 
 
-def pct_bar(value: float, max_value: float) -> str:
+def pct_bar(value: float, max_value: float):
     pct = min(value / max_value * 100, 100) if max_value > 0 else 0
     return f'<div class="pct-bar"><div class="pct-bar-fill" style="width:{pct:.1f}%"></div></div>'
 
 
-def build_ggr_summary(df: pd.DataFrame) -> str:
+def build_ggr_summary(df: pd.DataFrame):
     total_ggr = df["ggr_eur"].sum()
     total_stake = df["stake_eur"].sum()
     hold_pct = (total_ggr / total_stake * 100) if total_stake > 0 else 0
@@ -90,7 +90,7 @@ def build_ggr_summary(df: pd.DataFrame) -> str:
     return kpis
 
 
-def build_top_brands_table(df: pd.DataFrame, n: int = 10) -> str:
+def build_top_brands_table(df: pd.DataFrame, n: int = 10):
     grouped = (
         df.groupby("brand")
         .agg(ggr_eur=("ggr_eur", "sum"), stake_eur=("stake_eur", "sum"), active_players=("active_players", "sum"))
@@ -128,7 +128,7 @@ def build_top_brands_table(df: pd.DataFrame, n: int = 10) -> str:
     </table>"""
 
 
-def build_funnel_table(df: pd.DataFrame) -> str:
+def build_funnel_table(df: pd.DataFrame):
     grouped = (
         df.groupby("platform")
         .agg(
@@ -171,7 +171,7 @@ def build_funnel_table(df: pd.DataFrame) -> str:
     </table>"""
 
 
-def build_product_mix_table(df: pd.DataFrame) -> str:
+def build_product_mix_table(df: pd.DataFrame):
     if "product" not in df.columns:
         return "<p>Product column not available.</p>"
     grouped = (
@@ -191,7 +191,7 @@ def build_product_mix_table(df: pd.DataFrame) -> str:
     </table>"""
 
 
-def generate_snapshot(report_date: date) -> Path:
+def generate_snapshot(report_date: date):
     # Load data
     ggr_path = DATA_DIR / "ggr_daily.csv"
     funnel_path = DATA_DIR / "login_funnel.csv"
@@ -257,7 +257,7 @@ def generate_snapshot(report_date: date) -> Path:
     return out_path
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description="Generate HTML dashboard snapshot")
     parser.add_argument("--date", default=None, help="Report date (YYYY-MM-DD). Defaults to yesterday.")
     args = parser.parse_args()
